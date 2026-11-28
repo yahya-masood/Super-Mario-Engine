@@ -43,3 +43,11 @@ AddScore:
         pop  ax
         pop  bp
         ret  2
+
+
+ResetScoreboard:                        ; new game: score 0, coins 0, lives 3
+        mov  word [score_lo], 0
+        mov  word [score_hi], 0
+        mov  byte [coins], 0
+        mov  byte [lives], START_LIVES
+        ret

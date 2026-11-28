@@ -600,3 +600,78 @@ DrawMushrooms:
         pop  bx
         pop  ax
         ret
+
+; --------------------------------------------------------------------------
+; Procedure : DrawCoinTiles
+; Purpose   : Draw sprite_coin on every coin tile (TILE_COIN) of the working
+;             map that is on the screen. DrawMap paints a coin tile as sky
+;             only, so call this right after DrawMap. A taken coin is sky in
+;             the working map, so it disappears by itself.
+; Inputs    : none (reads camera_x and working_map)
+; Outputs   : the frame buffer
+; Registers : none changed (AX, BX, CX, DX, SI, DI saved and restored)
+; Logic     : CX = first visible column, SI = 0 to 20 (the 21 columns that
+;             can be seen), DI = map column, DX = map row (row 0 = HUD, so
+;             the rows start at 1)
+; --------------------------------------------------------------------------
+DrawCoinTiles:
+        push ax
+        push bx
+        push cx
+        push dx
+        push si
+        push di
+
+        mov  cx, [camera_x]             ; CX = first visible column
+        shr  cx, 1
+        shr  cx, 1
+        shr  cx, 1
+        shr  cx, 1
+        mov  dx, 1                      ; first row below the HUD
+.row_loop:
+        mov  si, 0                      ; first of the visible columns
+.col_loop:
+        mov  di, cx
+        add  di, si                     ; DI = column in the map
+        cmp  di, LEVEL_COLS
+        jae  .next_col                  ; behind the end of the level
+        mov  ax, dx                     ; offset = row * 60 + column
+        mov  bl, LEVEL_COLS
+        mul  bl
+        add  ax, di
+        mov  bx, ax
+        cmp  byte [working_map+bx], TILE_COIN
+        jne  .next_col
+        mov  ax, di                     ; DrawSprite parameter 1:
+        shl  ax, 1                      ; screen x = column * 16 - camera_x
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        sub  ax, [camera_x]
+        push ax
+        mov  ax, dx                     ; parameter 2: y = row * 16
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        push ax
+        mov  ax, sprite_coin            ; parameter 3: sprite address
+        push ax
+        mov  ax, 0                      ; parameter 4: flags
+        push ax
+        call DrawSprite
+.next_col:
+        inc  si
+        cmp  si, SCREEN_WIDTH/TILE_SIZE+1
+        jb   .col_loop                  ; 21 columns
+        inc  dx
+        cmp  dx, LEVEL_ROWS
+        jb   .row_loop
+
+        pop  di
+        pop  si
+        pop  dx
+        pop  cx
+        pop  bx
+        pop  ax
+        ret

@@ -85,3 +85,12 @@ mushroom_table      times MAX_MUSHROOMS*ENEMY_RECORD_SIZE db 0
 coin_pop_timer      db 0                ; 1 byte, frames left (0 = no coin)
 coin_pop_x          dw 0                ; 2 bytes, world x of the block
 coin_pop_y          dw 0                ; 2 bytes, world y of the tile above it
+; ---- HUD texts (Module 13), each ends with a 0 byte ----------------------
+hud_text_score      db 'SCORE', 0
+hud_text_coins      db 'COINS', 0
+hud_text_world      db 'WORLD', 0
+hud_text_time       db 'TIME', 0
+hud_text_lives      db 'LIVES', 0
+hud_text_health     db 'HEALTH', 0
+hud_text_world_no   db '1-1', 0
+hud_text_x          db 'x', 0

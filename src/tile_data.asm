@@ -19,5 +19,5 @@ tile_colours:
         db COLOUR_PIPE_GREEN            ; 8  pipe body-left
         db COLOUR_PIPE_GREEN            ; 9  pipe body-right
         db COLOUR_LIGHT_GREY            ; 10 stair block
-        db COLOUR_WHITE                 ; 11 coin
+        db COLOUR_SKY                   ; 11 coin (sky; DrawCoinTiles draws the coin)
         db COLOUR_GREEN                 ; 12 flag pole

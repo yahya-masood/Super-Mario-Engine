@@ -1,4 +1,3 @@
-
 ; ==========================================================================
 ; FILE    : src/mario.asm
 ; PROJECT : Super Mario Engine (COAL semester project)
@@ -18,6 +17,7 @@ bits 16
 ; ---- 2. Program entry point ---------------------------------------------
 start:
        call InitFrameBuffer
+       call InitFont                   ; Module 13: BIOS 8x8 letters for the HUD
        call InstallKeyboardHandler     ; Module 7: our own INT 09h routine
         
         call InstallTimerHandler        ; Module 8: timer tick and game clock
@@ -80,6 +80,7 @@ start:
         mov  ax, [camera_x]             ; step 9: draw the level and Mario
         push ax
         call DrawMap
+        call DrawCoinTiles              ; Module 12: coins lying in the map
         call DrawPopCoin                ; Module 12
         call DrawMushrooms              ; Module 12
         call DrawEnemies                ; step 9: draw enemies on framebuffer
@@ -123,6 +124,7 @@ start:
         push ax
         call FillRect
 .no_marker:
+        call DrawHud                    ; Module 13: HUD strip
         call CopyFrameToScreen          ; step 10: show the finished frame
 
                 call CheckHeroPit

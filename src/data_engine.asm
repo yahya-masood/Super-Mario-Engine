@@ -35,3 +35,6 @@ old_timer_segment   dw 0
 
 ; ---- Messages ------------------------------------------------------------
 msg_module1_ok      db 'Super Mario Engine - Module 1 OK. Returning to DOS.', 13, 10, '$'
+; ---- Text (Module 13) ----------------------------------------------------
+fontseg             dw 0                ; segment of the BIOS 8x8 font
+fontoff             dw 0                ; offset of the BIOS 8x8 font

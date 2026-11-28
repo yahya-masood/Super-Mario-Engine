@@ -126,6 +126,18 @@ BRICK_POINTS        equ 50              ; Super Mario breaks a brick
 MUSHROOM_POINTS     equ 1000            ; collecting a mushroom
 COIN_POP_FRAMES     equ 14              ; frames the coin jumps out of a block
 COIN_POP_RISE       equ 3               ; pixels per frame it rises
+; ---- HUD layout (Module 13, PDF 5.14). DESIGN: our own x positions -------
+; Two lines of 8 x 8 letters in the 16 pixel strip: labels at y = 0, values
+; at y = 8. x values are in pixels (8 per letter).
+HUD_LABEL_Y         equ 0
+HUD_VALUE_Y         equ 8
+HUD_SCORE_X         equ 0               ; "SCORE", 6 digits
+HUD_COIN_X          equ 64              ; "COINS", "x" and 2 digits
+HUD_WORLD_X         equ 120             ; "WORLD", "1-1"
+HUD_TIME_X          equ 176             ; "TIME", 3 digits
+HUD_LIFE_X          equ 224             ; "LIVES", "x" and 2 digits
+HUD_HEALTH_X        equ 272             ; "HEALTH", two hearts
+HEART_CHAR          equ 3               ; heart shape in the BIOS font
 ; ---- PENDING (intentionally NOT defined yet) -----------------------------
 ; TICKS_PER_SECOND is now defined in const_engine.asm (30). Still pending,
 ; built from it: death animation 1.5 s, Life-lost screen 2 s, win slide 1 s,
