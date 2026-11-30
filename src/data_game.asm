@@ -94,3 +94,38 @@ hud_text_lives      db 'LIVES', 0
 hud_text_health     db 'HEALTH', 0
 hud_text_world_no   db '1-1', 0
 hud_text_x          db 'x', 0
+
+; ---- Level complete values (Module 14) -----------------------------------
+lc_score_lo         dw 0                ; score before the time bonus, low
+lc_score_hi         dw 0                ; and high word
+lc_bonus            dw 0                ; time bonus (time left * 50)
+flag_touch_row      db 0                ; map row of the flag contact (5.4;
+                                        ; Module 15 turns it into points)
+
+; ---- Screen texts (Module 14), each ends with a 0 byte -------------------
+txt_title           db 'SUPER MARIO', 0
+txt_engine          db 'E N G I N E', 0
+txt_start_on        db '> START GAME', 0
+txt_start_off       db '  START GAME', 0
+txt_exit_on         db '> EXIT', 0
+txt_exit_off        db '  EXIT', 0
+txt_team            db 'Yahya Masood | Sami Ahsan', 0
+txt_paused          db 'P A U S E D', 0
+txt_press_p         db 'Press P to resume', 0
+txt_world_11        db 'WORLD 1-1', 0
+txt_x               db 'x', 0
+txt_lives_left      db 'LIVES LEFT', 0
+txt_game_over       db 'GAME OVER', 0
+txt_final_score     db 'Final Score:', 0
+txt_coins           db 'Coins:', 0
+txt_time            db 'Time:', 0
+txt_enter_title     db 'Press ENTER for the title', 0
+txt_level_complete  db 'LEVEL COMPLETE!', 0
+txt_score           db 'SCORE', 0
+txt_coins_label     db 'COINS', 0
+txt_time_left       db 'TIME LEFT', 0
+txt_x50             db 'x50=', 0
+txt_time_bonus      db 'TIME BONUS', 0
+txt_plus            db '+', 0
+txt_final_label     db 'FINAL SCORE', 0
+txt_enter_continue  db 'Press ENTER to continue', 0
