@@ -150,6 +150,9 @@ ResetLevel:
         mov  word [invuln_timer], 0
         mov  byte [stomp_chain], 0
         mov  byte [head_hit], 0
+        mov  byte [hero_hidden], 0
+        mov  byte [win_phase], WIN_PHASE_SLIDE
+        mov  byte [space_was_down], 0
 
         mov  word [time_left], GAME_TIME_START
         mov  byte [ticks_this_second], 0
@@ -191,6 +194,8 @@ DrawGameFrame:
         call DrawMushrooms
         call DrawEnemies
 
+        cmp  byte [hero_hidden], 0
+        jne  .no_hero                   ; win sequence: Mario has disappeared
         cmp  word [invuln_timer], 0
         je   .draw_hero                 ; not blinking
         test byte [tick_counter], 1
@@ -238,6 +243,7 @@ DrawGameFrame:
 ; --------------------------------------------------------------------------
 StartDying:
         mov  byte [clock_running], 0    ; the clock stops
+        call StartDeathAnimation        ; Module 15: hop (not after a pit)
         mov  word [state_timer], DYING_FRAMES
         mov  byte [game_state], STATE_DYING
         ret
@@ -252,6 +258,7 @@ StartDying:
 ; --------------------------------------------------------------------------
 StartWin:
         mov  byte [clock_running], 0
+        call StartWinSequence           ; Module 15: flag points, snap to the pole
         mov  word [state_timer], WIN_FRAMES
         mov  byte [game_state], STATE_WIN_SEQUENCE
         ret
@@ -432,6 +439,7 @@ StatePaused:
 ; Registers : none changed
 ; --------------------------------------------------------------------------
 StateDying:
+        call UpdateDeathAnimation       ; Module 15: hop and fall
         call DrawGameFrame
         call CopyFrameToScreen
 
@@ -484,11 +492,13 @@ StateWinSequence:
         push cx
         push dx
 
+        call UpdateWinSequence          ; Module 15: slide down, disappear
+        push ax                         ; AX = 1 when the sequence is finished
         call DrawGameFrame
         call CopyFrameToScreen
-
-        dec  word [state_timer]
-        jnz  .done
+        pop  ax
+        cmp  ax, 0
+        je   .done                      ; still sliding or waiting
         mov  ax, [score_lo]             ; the score before the bonus
         mov  [lc_score_lo], ax
         mov  ax, [score_hi]
