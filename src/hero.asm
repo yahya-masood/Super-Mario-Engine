@@ -136,7 +136,9 @@ UpdateHeroSpeedX:
 ;             1. Gravity: vy = vy + gravity, but never more than the maximum
 ;                fall speed.
 ;             2. Jump: only when Mario stands on the ground (no double jump)
-;                and Space is held: vy = jump start speed.
+;                and Space is NEWLY pressed (space_was_down = 0): vy = jump
+;                start speed. Holding Space after the landing does not jump
+;                again, so there is no automatic second jump.
 ;             3. Variable jump height: while Mario rises and Space is NOT
 ;                held, an upward speed faster than the cut-off is cut to the
 ;                cut-off. A short tap gives a small hop, holding the full jump.
@@ -151,10 +153,16 @@ UpdateHeroSpeedY:
         mov  word [hero_vy], PHYS_MAX_FALL
 .gravity_done:
 
-        cmp  byte [on_ground], 0
-        je   .jump_done                 ; in the air: no jump
         cmp  byte [key_table+KEY_SPACE], 0
-        je   .jump_done                 ; Space not held: no jump
+        jne  .space_down
+        mov  byte [space_was_down], 0   ; Space released: the next press may jump
+        jmp  .jump_done
+.space_down:
+        cmp  byte [space_was_down], 0
+        jne  .jump_done                 ; held since an earlier frame: no new jump
+        mov  byte [space_was_down], 1   ; this is a NEW press
+        cmp  byte [on_ground], 0
+        je   .jump_done                 ; in the air: no jump (no double jump)
         mov  word [hero_vy], PHYS_JUMP_START
         mov  byte [on_ground], 0        ; Mario leaves the ground
 .jump_done:

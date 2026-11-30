@@ -145,6 +145,21 @@ LIFE_LOST_FRAMES    equ 2*TICKS_PER_SECOND     ; Life-lost screen, about 2 s
 WIN_FRAMES          equ 2*TICKS_PER_SECOND     ; WIN SEQUENCE wait (Module 15
                                         ; replaces it by the slide and walk)
 TIME_BONUS_PER_SECOND equ 50            ; points per second left (5.4)
+; ---- Death and win sequences (Module 15, PDF 5.8 and 5.11) ---------------
+DEATH_HOP_SPEED     equ 0FB40h          ; -4.75 px/frame: rises about 48 px
+DEATH_Y_STOP        equ 224             ; Mario far below the screen: stop
+FLAG_POLE_X         equ 56*TILE_SIZE    ; DESIGN: world x of the pole column
+FLAG_BASE_Y         equ 9*TILE_SIZE     ; top of the pole base block (row 9)
+WIN_SLIDE_SPEED     equ 4               ; DESIGN: px/frame, about 1 s slide
+WIN_WAIT_FRAMES     equ TICKS_PER_SECOND ; Mario gone for about 1 s
+WIN_PHASE_SLIDE     equ 0               ; win_phase: sliding down the pole
+WIN_PHASE_WAIT      equ 1               ; win_phase: disappeared, waiting
+FLAG_POINTS_TOP     equ 5000            ; contact in rows 2-3 (5.4)
+FLAG_POINTS_ROW4    equ 2000
+FLAG_POINTS_ROW5    equ 800
+FLAG_POINTS_ROW67   equ 400
+FLAG_POINTS_BOTTOM  equ 100             ; row 8 (bottom)
+
 ; ---- PENDING (intentionally NOT defined yet) -----------------------------
 ; TICKS_PER_SECOND is now defined in const_engine.asm (30). Still pending,
 ; built from it: death animation 1.5 s, Life-lost screen 2 s, win slide 1 s,

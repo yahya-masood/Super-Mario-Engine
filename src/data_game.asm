@@ -129,3 +129,9 @@ txt_time_bonus      db 'TIME BONUS', 0
 txt_plus            db '+', 0
 txt_final_label     db 'FINAL SCORE', 0
 txt_enter_continue  db 'Press ENTER to continue', 0
+
+; ---- Jump key and sequences (Module 15) ----------------------------------
+space_was_down      db 0                ; 1 while Space is held since a press
+                                        ; (a jump needs a NEW press, 5.2)
+win_phase           db 0                ; WIN_PHASE_SLIDE or WIN_PHASE_WAIT
+hero_hidden         db 0                ; 1: Mario is not drawn (win sequence)
