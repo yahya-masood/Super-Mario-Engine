@@ -138,6 +138,13 @@ HUD_TIME_X          equ 176             ; "TIME", 3 digits
 HUD_LIFE_X          equ 224             ; "LIVES", "x" and 2 digits
 HUD_HEALTH_X        equ 272             ; "HEALTH", two hearts
 HEART_CHAR          equ 3               ; heart shape in the BIOS font
+; ---- Game states (Module 14). DESIGN: durations are our own choice -------
+DYING_FRAMES        equ 3*TICKS_PER_SECOND/2   ; DYING wait (the death
+                                        ; animation of Module 15 replaces it)
+LIFE_LOST_FRAMES    equ 2*TICKS_PER_SECOND     ; Life-lost screen, about 2 s
+WIN_FRAMES          equ 2*TICKS_PER_SECOND     ; WIN SEQUENCE wait (Module 15
+                                        ; replaces it by the slide and walk)
+TIME_BONUS_PER_SECOND equ 50            ; points per second left (5.4)
 ; ---- PENDING (intentionally NOT defined yet) -----------------------------
 ; TICKS_PER_SECOND is now defined in const_engine.asm (30). Still pending,
 ; built from it: death animation 1.5 s, Life-lost screen 2 s, win slide 1 s,

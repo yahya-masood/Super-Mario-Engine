@@ -38,3 +38,11 @@ msg_module1_ok      db 'Super Mario Engine - Module 1 OK. Returning to DOS.', 13
 ; ---- Text (Module 13) ----------------------------------------------------
 fontseg             dw 0                ; segment of the BIOS 8x8 font
 fontoff             dw 0                ; offset of the BIOS 8x8 font
+; ---- States and menu (Module 14) -----------------------------------------
+menu_choice         db MENU_START       ; Title menu: MENU_START or MENU_EXIT
+state_timer         dw 0                ; frames left in DYING, LIFE LOST, WIN
+key_now             times 128 db 0      ; key_table copied at the frame start
+key_prev            times 128 db 0      ; key_now of the previous frame
+state_table         dw StateTitle, StatePlaying, StatePaused, StateDying
+                    dw StateLifeLost, StateWinSequence, StateLevelComplete
+                    dw StateGameOver, StateExit

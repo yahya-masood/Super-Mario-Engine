@@ -87,5 +87,7 @@ STATE_LEVEL_COMPLETE   equ 6
 STATE_GAME_OVER        equ 7
 STATE_EXIT             equ 8
 STATE_COUNT            equ 9
+MENU_START            equ 0               ; Title menu: START GAME
+MENU_EXIT             equ 1               ; Title menu: EXIT
 ; ---- Timer (Module 8) ----------------------------------------------------
 TICKS_PER_SECOND    equ 30
