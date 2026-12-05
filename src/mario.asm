@@ -1,11 +1,4 @@
-; ==========================================================================
-; FILE    : src/mario.asm
-; PROJECT : Super Mario Engine (COAL semester project)
-; OWNER   : Yahya Masood (Module 1)
-; PURPOSE : Main program. Only this file is given to NASM. It includes all
-;           other source files so that one MARIO.COM is produced.
-; BUILD   : build.bat
-; ==========================================================================
+
 
 bits 16
        org  100h
@@ -21,12 +14,11 @@ start:
        call InstallKeyboardHandler     ; Module 7: our own INT 09h routine
        call InstallTimerHandler        ; Module 8: timer tick and game clock
        call SetVideoMode13
+       call SetGamePalette             ; sky blue and our own colours
        call ClearFrameBuffer           ; the bottom 8 rows stay black
        mov  byte [game_state], STATE_TITLE
 
-        ; ---- Main loop (Module 14): wait for the timer tick (PDF 5.13 step
-        ;      1), run ONE frame of the current state through the jump table,
-        ;      remember the keys, leave when a state asks for EXIT. ----------
+       
 .main_loop:
         call WaitForTick
         call ReadKeyState               ; step 2: keys of this frame
@@ -73,16 +65,7 @@ PrintString:
 
 ; Procedure: ExitToDos
 ; Purpose: Return control to DOS.
-; --------------------------------------------------------------------------
-; Procedure : ExitToDos
-; Purpose   : End the program and return to the DOS prompt (INT 21h, 4Ch).
-;             Every exit path of the game ends here.
-; Inputs    : none
-; Outputs   : never returns
-; Registers : AX changed (program ends, so it does not matter)
-; Note      : Restores the keyboard vector (Module 7) and text mode.
-;             The timer vector and PIT rate are also restored here.
-; --------------------------------------------------------------------------
+
 ExitToDos:
        call RemoveTimerHandler
        call RemoveKeyboardHandler      ; give INT 09h back to the BIOS

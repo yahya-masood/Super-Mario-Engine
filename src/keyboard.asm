@@ -1,11 +1,5 @@
 
-; ==========================================================================
-; FILE    : src/keyboard.asm
-; OWNER   : Yahya Masood (Module 7)
-; PURPOSE : Install, remove and handle our keyboard INT 09h handler.
-;           key_table contains 128 entries:
-;           1 = key pressed/held, 0 = key released.
-; ==========================================================================
+
 
 DOS_GET_VECTOR      equ 35h
 DOS_SET_VECTOR      equ 25h
@@ -14,10 +8,7 @@ KEYBOARD_PORT       equ 60h
 PIC_PORT            equ 20h
 PIC_EOI             equ 20h
 
-; ==========================================================================
-; InstallKeyboardHandler
-; Save old INT 09h vector and install our handler.
-; ==========================================================================
+
 
 InstallKeyboardHandler:
         push ax
@@ -59,10 +50,7 @@ InstallKeyboardHandler:
         pop  ax
         ret
 
-; ==========================================================================
-; RemoveKeyboardHandler
-; Restore original INT 09h vector.
-; ==========================================================================
+
 
 RemoveKeyboardHandler:
         push ax
@@ -97,10 +85,7 @@ RemoveKeyboardHandler:
         pop  ax
         ret
 
-; ==========================================================================
-; KeyboardHandler - INT 09h
-; Read scan code and update key_table.
-; ==========================================================================
+
 
 KeyboardHandler:
         push ax

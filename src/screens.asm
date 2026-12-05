@@ -1,28 +1,4 @@
-; screens.asm - owner: Yahya Masood - stub, filled in later
-; ==========================================================================
-; FILE    : src/screens.asm
-; OWNER   : Yahya Masood (Module 14)
-; PURPOSE : The screens of the game (PDF 5.12): Title, Pause box, Life lost,
-;           Level complete and Game over. They are drawn into the frame
-;           buffer with FillRect, DrawText, DrawNumber and DrawSprite; the
-;           state handlers (states.asm) copy the frame buffer to the screen.
-;           Texts are in data_game.asm. Letters are 8 x 8 pixels, so a text
-;           of N letters is 8*N pixels wide: x = (320 - 8*N) / 2 centres it.
-;           Parameters go on the stack. Only basic 8086 instructions are used.
-; ==========================================================================
 
-; --------------------------------------------------------------------------
-; Procedure : DrawBox
-; Purpose   : A rectangle with a 2 pixel border: border colour outside, fill
-;             colour inside.
-; Inputs    : push x, push y, push width, push height, push border colour,
-;             push fill colour
-;             [bp+14] = x   [bp+12] = y   [bp+10] = width   [bp+8] = height
-;             [bp+6] = border colour   [bp+4] = fill colour
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BP saved and restored)
-; Note      : "ret 12" removes the 6 parameter words from the stack.
-; --------------------------------------------------------------------------
 DrawBox:
         push bp
         mov  bp, sp
@@ -60,17 +36,7 @@ DrawBox:
         pop  bp
         ret  12
 
-; --------------------------------------------------------------------------
-; Procedure : DrawTextBold
-; Purpose   : Big headline text: the letters are drawn black 2 pixels down
-;             and right (shadow), then twice in the text colour, 1 pixel
-;             apart (thick strokes).
-; Inputs    : push x, push y, push colour, push address of the text
-;             [bp+10] = x   [bp+8] = y   [bp+6] = colour   [bp+4] = text
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BP saved and restored)
-; Note      : "ret 8" removes the 4 parameter words from the stack.
-; --------------------------------------------------------------------------
+
 DrawTextBold:
         push bp
         mov  bp, sp
@@ -85,9 +51,9 @@ DrawTextBold:
         PUSH_WORD COLOUR_BLACK
         mov  ax, [bp+4]
         push ax
-        call DrawText
+        call DrawTextBig
 
-        mov  ax, [bp+10]                ; letters at x
+        mov  ax, [bp+10]                ; letters
         push ax
         mov  ax, [bp+8]
         push ax
@@ -95,75 +61,110 @@ DrawTextBold:
         push ax
         mov  ax, [bp+4]
         push ax
-        call DrawText
-
-        mov  ax, [bp+10]                ; letters at x + 1
-        inc  ax
-        push ax
-        mov  ax, [bp+8]
-        push ax
-        mov  ax, [bp+6]
-        push ax
-        mov  ax, [bp+4]
-        push ax
-        call DrawText
+        call DrawTextBig
 
         pop  ax
         pop  bp
         ret  8
 
-; --------------------------------------------------------------------------
-; Procedure : DrawTitleScreen
-; Purpose   : The Title screen (Figure 1): brick border, sky, ground, game
-;             name, menu box with START GAME and EXIT (the choice in
-;             menu_choice gets a ">" and yellow letters), team names, Mario
-;             and a Goomba on the ground.
-; Inputs    : none (reads menu_choice)
-; Outputs   : the frame buffer
-; Registers : none changed (AX, DX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawTitleScreen:
         push ax
+        push bx
         push dx
 
-        PUSH_WORD 0                     ; brick coloured border: the whole
-        PUSH_WORD 0                     ; picture first, the sky on top
-        PUSH_WORD SCREEN_WIDTH
-        PUSH_WORD SCREEN_HEIGHT
-        PUSH_WORD COLOUR_BLACK
-        call FillRect
-        PUSH_WORD 0
+        PUSH_WORD 0                     ; sky behind everything
         PUSH_WORD 0
         PUSH_WORD SCREEN_WIDTH
-        PUSH_WORD 192
-        PUSH_WORD COLOUR_RED
-        call FillRect
-        PUSH_WORD 16                    ; sky
-        PUSH_WORD 16
-        PUSH_WORD 288
-        PUSH_WORD 160
+        PUSH_WORD VISIBLE_HEIGHT
         PUSH_WORD COLOUR_SKY
         call FillRect
-        PUSH_WORD 16                    ; ground: brown with a green top
-        PUSH_WORD 160
-        PUSH_WORD 288
-        PUSH_WORD 16
-        PUSH_WORD COLOUR_BROWN
-        call FillRect
-        PUSH_WORD 16
-        PUSH_WORD 160
-        PUSH_WORD 288
-        PUSH_WORD 3
-        PUSH_WORD COLOUR_GREEN
+        PUSH_WORD 0                     ; the bottom 8 rows stay black
+        PUSH_WORD VISIBLE_HEIGHT
+        PUSH_WORD SCREEN_WIDTH
+        PUSH_WORD SCREEN_HEIGHT-VISIBLE_HEIGHT
+        PUSH_WORD COLOUR_BLACK
         call FillRect
 
-        PUSH_WORD 116                   ; "SUPER MARIO" (11 letters)
-        PUSH_WORD 36
+        mov  bx, 0                      ; BX = tile column 0 to 19
+.top_bottom:
+        mov  ax, bx
+        shl  ax, 1                      ; x = column * 16
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        push ax                         ; brick on the top row
+        mov  dx, 0
+        push dx
+        mov  dx, TILE_BRICK
+        push dx
+        call DrawTile
+        mov  ax, bx
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        push ax                         ; brick on the bottom row (row 11)
+        mov  dx, 11*TILE_SIZE
+        push dx
+        mov  dx, TILE_BRICK
+        push dx
+        call DrawTile
+        cmp  bx, 0
+        je   .no_ground
+        cmp  bx, 19
+        je   .no_ground
+        mov  ax, bx
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        push ax                         ; ground with grass on row 10
+        mov  dx, 10*TILE_SIZE
+        push dx
+        mov  dx, TILE_GROUND
+        push dx
+        call DrawTile
+.no_ground:
+        inc  bx
+        cmp  bx, 20
+        jb   .top_bottom
+
+        mov  bx, 1                      ; rows 1 to 10: bricks left and right
+.sides:
+        mov  dx, 0
+        push dx
+        mov  ax, bx
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        push ax
+        mov  dx, TILE_BRICK
+        push dx
+        call DrawTile
+        mov  dx, SCREEN_WIDTH-TILE_SIZE
+        push dx
+        mov  ax, bx
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        shl  ax, 1
+        push ax
+        mov  dx, TILE_BRICK
+        push dx
+        call DrawTile
+        inc  bx
+        cmp  bx, 11
+        jb   .sides
+
+        PUSH_WORD 72                    ; "SUPER MARIO" (11 big letters)
+        PUSH_WORD 32
         PUSH_WORD COLOUR_LIGHT_RED
         PUSH_WORD txt_title
         call DrawTextBold
         PUSH_WORD 116                   ; "E N G I N E" (11 letters)
-        PUSH_WORD 54
+        PUSH_WORD 60
         PUSH_WORD COLOUR_WHITE
         PUSH_WORD txt_engine
         call DrawText
@@ -220,34 +221,28 @@ DrawTitleScreen:
         call DrawSprite
 
         pop  dx
+        pop  bx
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawPauseBox
-; Purpose   : The box "P A U S E D / Press P to resume" (Figure 12) on top of
-;             the picture that is already in the frame buffer.
-; Inputs    : none
-; Outputs   : the frame buffer
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawPauseBox:
         push ax
 
         PUSH_WORD 80
         PUSH_WORD 72
         PUSH_WORD 160
-        PUSH_WORD 48
+        PUSH_WORD 56
         PUSH_WORD COLOUR_WHITE
         PUSH_WORD COLOUR_BLACK
         call DrawBox
-        PUSH_WORD 116                   ; "P A U S E D" (11 letters)
-        PUSH_WORD 84
+        PUSH_WORD 112                   ; "PAUSED" (6 big letters)
+        PUSH_WORD 82
         PUSH_WORD COLOUR_YELLOW
         PUSH_WORD txt_paused
-        call DrawText
+        call DrawTextBold
         PUSH_WORD 92                    ; "Press P to resume" (17 letters)
-        PUSH_WORD 102
+        PUSH_WORD 108
         PUSH_WORD COLOUR_WHITE
         PUSH_WORD txt_press_p
         call DrawText
@@ -255,14 +250,7 @@ DrawPauseBox:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawLifeLostScreen
-; Purpose   : The Life-lost screen (Figure 7b): black, "WORLD 1-1", Mario,
-;             "x" and the lives left, "LIVES LEFT".
-; Inputs    : none (reads lives)
-; Outputs   : the frame buffer
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawLifeLostScreen:
         push ax
 
@@ -273,11 +261,11 @@ DrawLifeLostScreen:
         PUSH_WORD COLOUR_BLACK
         call FillRect
 
-        PUSH_WORD 124                   ; "WORLD 1-1" (9 letters)
-        PUSH_WORD 48
+        PUSH_WORD 88                    ; "WORLD 1-1" (9 big letters)
+        PUSH_WORD 40
         PUSH_WORD COLOUR_WHITE
         PUSH_WORD txt_world_11
-        call DrawText
+        call DrawTextBold
 
         PUSH_WORD 112                   ; Mario
         PUSH_WORD 80
@@ -308,14 +296,7 @@ DrawLifeLostScreen:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawGameOverScreen
-; Purpose   : The Game over screen (Figure 11): red frame, "GAME OVER", final
-;             score, coins, time and "Press ENTER for the title".
-; Inputs    : none (reads score, coins, time_left)
-; Outputs   : the frame buffer
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawGameOverScreen:
         push ax
 
@@ -333,8 +314,8 @@ DrawGameOverScreen:
         PUSH_WORD COLOUR_BLACK
         call DrawBox
 
-        PUSH_WORD 124                   ; "GAME OVER" (9 letters)
-        PUSH_WORD 56
+        PUSH_WORD 88                    ; "GAME OVER" (9 big letters)
+        PUSH_WORD 50
         PUSH_WORD COLOUR_LIGHT_RED
         PUSH_WORD txt_game_over
         call DrawTextBold
@@ -388,14 +369,7 @@ DrawGameOverScreen:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawLevelCompleteScreen
-; Purpose   : The Level complete screen (Figure 10): score before the bonus,
-;             coins, time left x 50, the bonus and the final score.
-; Inputs    : none (reads lc_score_lo/hi, lc_bonus, coins, time_left, score)
-; Outputs   : the frame buffer
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawLevelCompleteScreen:
         push ax
 
@@ -413,7 +387,7 @@ DrawLevelCompleteScreen:
         PUSH_WORD COLOUR_BLUE
         call DrawBox
 
-        PUSH_WORD 100                   ; "LEVEL COMPLETE!" (15 letters)
+        PUSH_WORD 40                    ; "LEVEL COMPLETE!" (15 big letters)
         PUSH_WORD 28
         PUSH_WORD COLOUR_YELLOW
         PUSH_WORD txt_level_complete
@@ -516,4 +490,3 @@ DrawLevelCompleteScreen:
 
         pop  ax
         ret
-        

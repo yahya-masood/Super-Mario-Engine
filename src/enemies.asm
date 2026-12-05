@@ -1,41 +1,5 @@
-; enemies.asm - owner: Sami Ahsan - stub, filled in later
-; ==========================================================================
-; FILE    : src/enemies.asm
-; OWNER   : Sami Ahsan (Module 11)
-; PURPOSE : Goomba, Koopa Troopa and Koopa shell (PDF Sections 5.4 - 5.7).
-;           The enemies are fixed size records in enemy_table (data_game.asm),
-;           ENEMY_RECORD_SIZE = 12 bytes each. A field is reached with based
-;           addressing: SI or BX holds the start of one record and the field
-;           offset is added, for example  [si+ENEMY_X].
-;             ENEMY_TYPE   db   0 = empty slot, GOOMBA, KOOPA
-;             ENEMY_STATE  db   WAITING, WALKING, FLAT, SHELL_STILL, SHELL_SLIDE
-;             ENEMY_X      dw   world x, whole pixels
-;             ENEMY_XFRAC  db   fraction of x (1/256 pixel)
-;             ENEMY_DIR    db   FACING_RIGHT or FACING_LEFT
-;             ENEMY_Y      dw   top y, 8.8 (always a whole number of pixels)
-;             ENEMY_SPEED  dw   speed (size only), 8.8
-;             ENEMY_TIMER  dw   flat time, or the 8 frame grace time of a shell
-;           A procedure that works on one record gets its ADDRESS (start of
-;           the record) on the stack.
-;           Per frame the game loop calls (PDF 5.13):
-;             UpdateEnemies          step 4   move the enemies
-;             ResolveHeroEnemies     step 5   Mario against the enemies
-;             UpdateInvulnerability  step 6   blink time of Mario
-;             DrawEnemies            step 9   draw them
-;           Hurting Mario: hp = 0 means Mario is dead; the game loop (death
-;           check, step 7) reacts to it.
-; ==========================================================================
 
-; --------------------------------------------------------------------------
-; Procedure : ResetEnemies
-; Purpose   : Put all enemies back to their start positions (new life, new
-;             game, PDF 5.8): clear the table, then copy the entries of
-;             enemy_start_table into the first records. Every enemy starts
-;             WAITING, facing left, on the ground.
-; Inputs    : none
-; Outputs   : enemy_table
-; Registers : none changed (AX, CX, SI, DI saved and restored)
-; --------------------------------------------------------------------------
+
 ResetEnemies:
         push ax
         push cx
@@ -79,15 +43,7 @@ ResetEnemies:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : IsSolidPoint
-; Purpose   : Is the tile at the world pixel (px, py) solid (code 1 to 10)?
-; Inputs    : push px, push py
-;             [bp+6] = px   [bp+4] = py
-; Outputs   : AX = 1 if solid, otherwise 0
-; Registers : only AX changed (BP saved and restored)
-; Note      : uses TileInRange (collision.asm). "ret 4" removes 2 words.
-; --------------------------------------------------------------------------
+
 IsSolidPoint:
         push bp
         mov  bp, sp
@@ -105,15 +61,7 @@ IsSolidPoint:
         pop  bp
         ret  4
 
-; --------------------------------------------------------------------------
-; Procedure : EnemyLeadingX
-; Purpose   : The x of the front pixel of an enemy: its right edge (x + 15)
-;             when it looks right, its left edge (x) when it looks left.
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : AX = world x of the front pixel
-; Registers : only AX changed (BX, BP saved and restored)
-; --------------------------------------------------------------------------
+
 EnemyLeadingX:
         push bp
         mov  bp, sp
@@ -129,16 +77,7 @@ EnemyLeadingX:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : EnemyGroundAtX
-; Purpose   : Is there solid ground just below the enemy's feet at world x px?
-;             (the tile in the pixel row y + 16)
-; Inputs    : push record address, push px
-;             [bp+6] = record   [bp+4] = px
-; Outputs   : AX = 1 if there is ground, otherwise 0
-; Registers : only AX changed (BX, BP saved and restored)
-; Note      : "ret 4" removes 2 words.
-; --------------------------------------------------------------------------
+
 EnemyGroundAtX:
         push bp
         mov  bp, sp
@@ -158,15 +97,7 @@ EnemyGroundAtX:
         pop  bp
         ret  4
 
-; --------------------------------------------------------------------------
-; Procedure : EnemyWallAhead
-; Purpose   : Is there a solid tile in front of the enemy (front pixel,
-;             half way up its body)?
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : AX = 1 if a wall is in front, otherwise 0
-; Registers : only AX changed (BX, BP saved and restored)
-; --------------------------------------------------------------------------
+
 EnemyWallAhead:
         push bp
         mov  bp, sp
@@ -187,15 +118,7 @@ EnemyWallAhead:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : EnemyGroundAhead
-; Purpose   : Is there ground below the front edge of the enemy? (A Koopa
-;             turns round when there is none: platform edge.)
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : AX = 1 if there is ground ahead, otherwise 0
-; Registers : only AX changed (BX, BP saved and restored)
-; --------------------------------------------------------------------------
+
 EnemyGroundAhead:
         push bp
         mov  bp, sp
@@ -212,21 +135,7 @@ EnemyGroundAhead:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : MoveEnemyX
-; Purpose   : Move an enemy sideways by its speed, in the direction it looks
-;             (back = 0) or the opposite way (back = 1, to undo a step).
-;             Like Mario, x is a whole word plus a fraction byte:
-;             right: ADD the fraction bytes, ADC the whole part
-;             left : SUB the fraction bytes, SBB the whole part
-; Inputs    : push record address, push back (0 or 1)
-;             [bp+6] = record   [bp+4] = back
-; Outputs   : ENEMY_X, ENEMY_XFRAC of the record
-; Registers : none changed (AX, BX, DX, BP saved and restored)
-; Note      : speed 0300h (shell) has the whole part 3, so the whole part
-;             of the speed is always added; "mov dh, 0" keeps the carry flag.
-;             "ret 4" removes 2 words.
-; --------------------------------------------------------------------------
+
 MoveEnemyX:
         push bp
         mov  bp, sp
@@ -257,18 +166,7 @@ MoveEnemyX:
         pop  bp
         ret  4
 
-; --------------------------------------------------------------------------
-; Procedure : EnemyFalls
-; Purpose   : Gravity for an enemy. If there is solid ground below the middle
-;             of its feet it stands (and is put exactly on top of the tile).
-;             Otherwise it falls ENEMY_FALL_SPEED pixels this frame (and is
-;             put on the tile if it lands).
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : AX = 1 if the enemy stands on the ground now, 0 if it is in
-;             the air; ENEMY_Y of the record
-; Registers : only AX changed (BX, CX, BP saved and restored)
-; --------------------------------------------------------------------------
+
 EnemyFalls:
         push bp
         mov  bp, sp
@@ -309,15 +207,7 @@ EnemyFalls:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : EnemyHitsEnemy
-; Purpose   : Does this enemy overlap another enemy that is WALKING or a
-;             stationary shell? (Walkers turn round at other enemies.)
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : AX = 1 if it overlaps such an enemy, otherwise 0
-; Registers : only AX changed (BX, CX, SI, DI, BP saved and restored)
-; --------------------------------------------------------------------------
+
 EnemyHitsEnemy:
         push bp
         mov  bp, sp
@@ -373,21 +263,8 @@ EnemyHitsEnemy:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : StepEnemy
-; Purpose   : One step of a walking enemy or sliding shell: move forward,
-;             then look whether it must turn round. If it must, the step is
-;             taken back and the direction is flipped.
-;             It turns round when
-;               - there is a wall in front, or
-;               - edge_check = 1 and there is no ground ahead (Koopa), or
-;               - others_check = 1 and it overlaps another enemy.
-; Inputs    : push record address, push edge_check, push others_check
-;             [bp+8] = record   [bp+6] = edge_check   [bp+4] = others_check
-; Outputs   : ENEMY_X, ENEMY_XFRAC, ENEMY_DIR of the record
-; Registers : none changed (AX, BX, BP saved and restored)
-; Note      : "ret 6" removes 3 words.
-; --------------------------------------------------------------------------
+
+
 StepEnemy:
         push bp
         mov  bp, sp
@@ -431,17 +308,7 @@ StepEnemy:
         pop  bp
         ret  6
 
-; --------------------------------------------------------------------------
-; Procedure : ShellKills
-; Purpose   : A sliding shell removes every WALKING Goomba or Koopa that it
-;             overlaps and adds 500 points for each (PDF 5.4, 5.6).
-;             (Stationary shells, flat Goombas and waiting enemies are not
-;             hit.)
-; Inputs    : push record address of the shell
-;             [bp+4] = record
-; Outputs   : killed enemies removed (type = 0), score
-; Registers : none changed (AX, BX, CX, SI, DI, BP saved and restored)
-; --------------------------------------------------------------------------
+
 ShellKills:
         push bp
         mov  bp, sp
@@ -499,25 +366,7 @@ ShellKills:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : UpdateOneEnemy
-; Purpose   : One frame of one enemy (PDF 5.5):
-;             - removed when more than 32 pixels left of the screen or when
-;               it has fallen below the map
-;             - WAITING : starts walking when it is within one tile of the
-;               visible screen (screen x < 320 + 16)
-;             - WALKING : gravity, then a step (turns at walls and at other
-;               enemies; a Koopa also at platform edges); a Goomba walks off
-;               ledges and falls
-;             - FLAT    : the flat Goomba time counts down, then it is removed
-;             - SHELL_STILL : gravity; the grace timer counts down
-;             - SHELL_SLIDE : grace timer, gravity, a step (bounces off
-;               walls) and it kills the enemies it touches
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : the record (and removed victims)
-; Registers : none changed (AX, BX, DX, BP saved and restored)
-; --------------------------------------------------------------------------
+
 UpdateOneEnemy:
         push bp
         mov  bp, sp
@@ -611,14 +460,7 @@ UpdateOneEnemy:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : UpdateEnemies
-; Purpose   : Frame step 4: update every enemy record (loop over the table
-;             with indexed addressing, skipping empty slots).
-; Inputs    : none
-; Outputs   : enemy_table
-; Registers : none changed (CX, SI saved and restored)
-; --------------------------------------------------------------------------
+
 UpdateEnemies:
         push cx
         push si
@@ -639,16 +481,7 @@ UpdateEnemies:
         pop  cx
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StompScore
-; Purpose   : Points for a stomp (PDF 5.4): the table stomp_points, indexed
-;             by stomp_chain (stomps since the last landing). From the 11th
-;             stomp on the reward is one extra life (not above MAX_LIVES) and
-;             no points. Then stomp_chain is increased (not above 10).
-; Inputs    : none (reads stomp_chain)
-; Outputs   : score, lives, stomp_chain
-; Registers : none changed (AX, BX saved and restored)
-; --------------------------------------------------------------------------
+
 StompScore:
         push ax
         push bx
@@ -675,14 +508,7 @@ StompScore:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : BounceHero
-; Purpose   : Mario bounces up after a stomp: PHYS_STOMP_BOUNCE, or the
-;             higher PHYS_STOMP_BOUNCE_HELD while Space is held (PDF 5.6).
-; Inputs    : none
-; Outputs   : hero_vy, on_ground
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 BounceHero:
         mov  word [hero_vy], PHYS_STOMP_BOUNCE
         cmp  byte [key_table+KEY_SPACE], 0
@@ -692,18 +518,7 @@ BounceHero:
         mov  byte [on_ground], 0
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : HurtHero
-; Purpose   : Mario is touched by an enemy (PDF 5.7):
-;             - invulnerable: nothing happens
-;             - Super (hp 2): becomes Small (hp 1), invulnerable for
-;               INVULN_TICKS, and his FEET STAY WHERE THEY ARE, so his top
-;               moves down by 16 pixels (y_top = y_feet - height)
-;             - Small (hp 1): hp = 0, which means "Mario is dead"
-; Inputs    : none
-; Outputs   : hp, form, hero_y, invuln_timer
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 HurtHero:
         cmp  word [invuln_timer], 0
         jne  .done                      ; invulnerable: no effect
@@ -719,21 +534,7 @@ HurtHero:
 .done:
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : HeroTouchesEnemy
-; Purpose   : Mario overlaps an enemy: decide what happens (PDF 5.5, 5.6):
-;             - stationary shell: KICK, +400, it slides away from Mario at
-;               SPEED_SHELL, with KICK_GRACE_FRAMES frames of grace; Mario is
-;               not hurt
-;             - otherwise StompOrHurt: on a STOMP a Goomba becomes flat, a
-;               Koopa becomes a stationary shell (with grace time), a sliding
-;               shell stops; stomp chain points, Mario bounces
-;             - otherwise Mario is hurt (HurtHero)
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : the record, score, Mario's variables
-; Registers : none changed (AX, BX, DX, BP saved and restored)
-; --------------------------------------------------------------------------
+
 HeroTouchesEnemy:
         push bp
         mov  bp, sp
@@ -801,18 +602,7 @@ HeroTouchesEnemy:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : ResolveHeroEnemies
-; Purpose   : Frame step 5 (enemy part): test Mario's hitbox against every
-;             enemy with RectOverlap and call HeroTouchesEnemy for each one
-;             he touches. Ignored: empty slots, WAITING enemies, flat
-;             Goombas, and shells that are still in their grace time
-;             (ENEMY_TIMER not 0).
-; Inputs    : none (uses the hitbox variables of Mario, so the game loop
-;             calls it after UpdateHero)
-; Outputs   : see HeroTouchesEnemy
-; Registers : none changed (AX, BX, CX, SI saved and restored)
-; --------------------------------------------------------------------------
+
 ResolveHeroEnemies:
         push ax
         push bx
@@ -866,13 +656,7 @@ ResolveHeroEnemies:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : UpdateInvulnerability
-; Purpose   : Frame step 6: count Mario's blink time down by one frame.
-; Inputs    : none
-; Outputs   : invuln_timer
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 UpdateInvulnerability:
         cmp  word [invuln_timer], 0
         je   .done
@@ -880,15 +664,7 @@ UpdateInvulnerability:
 .done:
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawEnemies
-; Purpose   : Frame step 9 (enemy part): draw every enemy that is on the
-;             screen (WorldToScreenX, Module 6) with DrawSprite. All sprites
-;             face right; an enemy that looks left is drawn mirrored.
-; Inputs    : none
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BX, CX, DX, SI saved and restored)
-; --------------------------------------------------------------------------
+
 DrawEnemies:
         push ax
         push bx

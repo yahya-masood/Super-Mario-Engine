@@ -1,47 +1,6 @@
-; states.asm - owner: Yahya Masood - stub, filled in later
-; ==========================================================================
-; FILE    : src/states.asm
-; OWNER   : Yahya Masood (Module 14)
-; PURPOSE : The game state machine (PDF 5.12) and the frame order of the
-;           PLAYING state (PDF 5.13).
-;           game_state holds the state number (STATE_ constants). The main
-;           loop in mario.asm waits for a timer tick, then calls the handler
-;           of the current state through the jump table state_table
-;           (data_engine.asm, indexed by game_state). Every handler does ONE
-;           frame of its state. A handler changes game_state to leave.
-;               TITLE          Up/Down, Enter -> PLAYING or EXIT, Esc -> EXIT
-;               PLAYING        P -> PAUSED, Esc -> TITLE, death -> DYING,
-;                              flag -> WIN SEQUENCE
-;               PAUSED         P -> PLAYING, Esc -> TITLE
-;               DYING          frozen picture, then lives - 1 -> LIFE LOST
-;                              or GAME OVER
-;               LIFE LOST      about 2 s, then ResetLevel -> PLAYING
-;               WIN SEQUENCE   frozen picture, then -> LEVEL COMPLETE
-;               LEVEL COMPLETE Enter -> TITLE
-;               GAME OVER      Enter -> TITLE
-;               EXIT           the main loop leaves to DOS
-;           The screens themselves are drawn by screens.asm.
-;           NOTE: the death animation, the flag slide and the flag points
-;           (Module 15) are not here yet. DYING and WIN SEQUENCE only wait
-;           a moment with the frozen picture, so every arrow of the state
-;           table already works.
-;           Parameters go on the stack. Only basic 8086 instructions are used.
-; ==========================================================================
 
-; --------------------------------------------------------------------------
-; Procedure : KeyJustPressed
-; Purpose   : Was this key pressed in THIS frame (held now, not held in the
-;             previous frame)? Menus and P / Esc need this, otherwise a key
-;             that stays down would act again in every frame. It reads key_now,
-;             the copy of the key table taken at the start of the frame
-;             (ReadKeyState), because the keyboard interrupt can change
-;             key_table at any moment during a frame.
-; Inputs    : push scan code
-;             [bp+4] = scan code (0 to 127)
-; Outputs   : AX = 1 if the key was just pressed, otherwise 0
-; Registers : only AX changed (BX, BP saved and restored)
-; Note      : "ret 2" removes the 1 parameter word from the stack.
-; --------------------------------------------------------------------------
+
+
 KeyJustPressed:
         push bp
         mov  bp, sp
@@ -59,16 +18,7 @@ KeyJustPressed:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : ReadKeyState
-; Purpose   : Copy key_table to key_now (128 bytes, REP MOVSW) at the START of
-;             every frame (PDF 5.13 step 2), so every state sees the same
-;             keys during the whole frame.
-; Inputs    : none
-; Outputs   : key_now
-; Registers : none changed except the direction flag (CLD clears it)
-;             (CX, SI, DI, ES saved and restored)
-; --------------------------------------------------------------------------
+
 ReadKeyState:
         push cx
         push si
@@ -89,15 +39,7 @@ ReadKeyState:
         pop  cx
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : SaveKeyState
-; Purpose   : Copy key_now to key_prev (128 bytes, REP MOVSW). The main loop
-;             calls it at the end of every frame.
-; Inputs    : none
-; Outputs   : key_prev
-; Registers : none changed except the direction flag (CLD clears it)
-;             (CX, SI, DI, ES saved and restored)
-; --------------------------------------------------------------------------
+
 SaveKeyState:
         push cx
         push si
@@ -118,18 +60,7 @@ SaveKeyState:
         pop  cx
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : ResetLevel
-; Purpose   : Start the level again (PDF 5.8): working map restored from the
-;             original, enemies and mushrooms at their start, camera at 0,
-;             Mario at the start as Small Mario (hp 1), clock at 300.
-;             Score, coins and lives are NOT changed (see NewGame).
-;             The clock stays frozen; the caller starts it with
-;             clock_running = 1 when PLAYING begins.
-; Inputs    : none
-; Outputs   : map, enemies, mushrooms, camera, hero and clock variables
-; Registers : none changed (the procedures it calls keep their registers)
-; --------------------------------------------------------------------------
+
 ResetLevel:
         call ResetMap                   ; working map = original map
         call ResetEnemies               ; enemies back at their start
@@ -150,6 +81,7 @@ ResetLevel:
         mov  word [invuln_timer], 0
         mov  byte [stomp_chain], 0
         mov  byte [head_hit], 0
+        mov  byte [hud_dirty], 1        ; a screen may have painted over the HUD strip
         mov  byte [hero_hidden], 0
         mov  byte [win_phase], WIN_PHASE_SLIDE
         mov  byte [space_was_down], 0
@@ -159,28 +91,13 @@ ResetLevel:
         mov  byte [clock_running], 0
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : NewGame
-; Purpose   : Everything for a new game: score 0, coins 0, lives 3 and the
-;             level (ResetLevel).
-; Inputs    : none
-; Outputs   : see ResetScoreboard and ResetLevel
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 NewGame:
         call ResetScoreboard
         call ResetLevel
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawGameFrame
-; Purpose   : Draw the level, items, enemies, Mario and the HUD into the
-;             frame buffer (PDF 5.13 step 9). Mario is drawn only in every
-;             second frame while invuln_timer is above 0 (blinking, 5.7).
-; Inputs    : none
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BX, DX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawGameFrame:
         push ax
         push bx
@@ -234,13 +151,7 @@ DrawGameFrame:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StartDying
-; Purpose   : Mario dies (PDF 5.8 step 1): freeze the clock, switch to DYING.
-; Inputs    : none
-; Outputs   : clock_running, game_state, state_timer
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 StartDying:
         mov  byte [clock_running], 0    ; the clock stops
         call StartDeathAnimation        ; Module 15: hop (not after a pit)
@@ -248,14 +159,7 @@ StartDying:
         mov  byte [game_state], STATE_DYING
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StartWin
-; Purpose   : Mario touched the flag pole (PDF 5.11 step 1): freeze the
-;             clock, switch to WIN SEQUENCE.
-; Inputs    : none
-; Outputs   : clock_running, game_state, state_timer
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 StartWin:
         mov  byte [clock_running], 0
         call StartWinSequence           ; Module 15: flag points, snap to the pole
@@ -263,14 +167,7 @@ StartWin:
         mov  byte [game_state], STATE_WIN_SEQUENCE
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateTitle
-; Purpose   : One frame of the TITLE state. Up / Down move the highlight,
-;             Enter starts the game (START) or leaves (EXIT), Esc leaves.
-; Inputs    : none (keys)
-; Outputs   : menu_choice, game_state
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 StateTitle:
         push ax
 
@@ -313,18 +210,7 @@ StateTitle:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StatePlaying
-; Purpose   : One frame of the PLAYING state, in the order of PDF 5.13
-;             (step 1, waiting for the tick, is done by the main loop):
-;             2 keys (P, Esc), 3 Mario, 4 enemies and mushrooms, 5 Mario
-;             against enemies, items and blocks, 6 invulnerability and coin
-;             pop-up (the clock is counted by the timer interrupt),
-;             7 death and flag pole, 8 camera, 9 draw, 10 copy to the screen.
-; Inputs    : none
-; Outputs   : everything the game changes; game_state when the state ends
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 StatePlaying:
         push ax
 
@@ -397,15 +283,7 @@ StatePlaying:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StatePaused
-; Purpose   : One frame of the PAUSED state: nothing moves, nothing is drawn
-;             (the picture with PAUSED stays on the screen). P resumes and
-;             starts the clock again, Esc goes to the title.
-; Inputs    : none (keys)
-; Outputs   : game_state, clock_running
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 StatePaused:
         push ax
 
@@ -428,16 +306,7 @@ StatePaused:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateDying
-; Purpose   : One frame of the DYING state: enemies, clock and keys are
-;             frozen, the last picture is shown. When state_timer is over,
-;             lives - 1 (PDF 5.8 step 3). Lives left: LIFE LOST, none:
-;             GAME OVER. (Module 15 puts the death animation in here.)
-; Inputs    : none
-; Outputs   : state_timer, lives, game_state
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 StateDying:
         call UpdateDeathAnimation       ; Module 15: hop and fall
         call DrawGameFrame
@@ -455,14 +324,7 @@ StateDying:
 .done:
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateLifeLost
-; Purpose   : One frame of the LIFE LOST state: the Life-lost screen for
-;             about 2 seconds, then ResetLevel and PLAYING again.
-; Inputs    : none
-; Outputs   : state_timer, game_state, the level variables
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 StateLifeLost:
         call DrawLifeLostScreen
         call CopyFrameToScreen
@@ -475,18 +337,7 @@ StateLifeLost:
 .done:
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateWinSequence
-; Purpose   : One frame of the WIN SEQUENCE state: the last picture is shown
-;             for a moment (Module 15 puts the slide down the pole and the
-;             walk to the castle in here). Then the time bonus is added to
-;             the score (time left * 50, PDF 5.4) and LEVEL COMPLETE starts.
-;             The score before the bonus and the bonus are kept for the
-;             Level Complete screen.
-; Inputs    : none
-; Outputs   : state_timer, lc_score_lo/hi, lc_bonus, score, game_state
-; Registers : none changed (AX, CX, DX saved and restored)
-; --------------------------------------------------------------------------
+
 StateWinSequence:
         push ax
         push cx
@@ -516,14 +367,7 @@ StateWinSequence:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateLevelComplete
-; Purpose   : One frame of the LEVEL COMPLETE state: the screen with score,
-;             coins and time bonus. Enter goes to the title.
-; Inputs    : none (keys)
-; Outputs   : game_state
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 StateLevelComplete:
         push ax
 
@@ -539,14 +383,7 @@ StateLevelComplete:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateGameOver
-; Purpose   : One frame of the GAME OVER state: the Game Over screen with
-;             the final score. Enter goes to the title.
-; Inputs    : none (keys)
-; Outputs   : game_state
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 StateGameOver:
         push ax
 
@@ -562,13 +399,7 @@ StateGameOver:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : StateExit
-; Purpose   : The EXIT state: tell the main loop to leave to DOS.
-; Inputs    : none
-; Outputs   : exit_requested = 1
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 StateExit:
         mov  byte [exit_requested], 1
         ret

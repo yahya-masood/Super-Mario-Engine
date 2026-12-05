@@ -1,26 +1,4 @@
-; ==========================================================================
-; FILE    : src/video.asm
-; OWNER   : Yahya Masood (Module 2, changed in Module 5)
-; PURPOSE : VGA Mode 13h setup, PutPixel, FillRect and a colour test screen.
-;           Mode 13h: 320x200 pixels, 1 byte per pixel, segment 0A000h.
-;           Offset of pixel (x, y) = y*320 + x = (y*256) + (y*64) + x.
-; MODULE 5: PutPixel now draws into the OFF-SCREEN FRAME BUFFER (segment in
-;           framebuffer_segment), not into video memory. Nothing appears on
-;           the screen until CopyFrameToScreen (framebuf.asm) is called.
-;           InitFrameBuffer must have been called before any drawing.
-; NOTE    : SetTextMode is in mario.asm (Module 1), not repeated here.
-;           Parameters go on the stack (pushed left to right).
-;           Only basic 8086 instructions are used: no immediate PUSH, no
-;           push from memory, and shifts are done one bit at a time.
-; ==========================================================================
 
-; --------------------------------------------------------------------------
-; Procedure : SetVideoMode13
-; Purpose   : Switch to VGA graphics mode 13h (320x200, 256 colours).
-; Inputs    : none
-; Outputs   : none (screen is in graphics mode and cleared)
-; Registers : none changed (AX, BP, SI, DI saved and restored)
-; --------------------------------------------------------------------------
 SetVideoMode13:
         push ax
         push bp                         ; same safety saves as SetTextMode
@@ -34,17 +12,7 @@ SetVideoMode13:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : PutPixel
-; Purpose   : Draw one pixel of the given colour at (x, y) in the frame
-;             buffer. Pixels outside the screen are ignored (no memory
-;             damage).
-; Inputs    : push x, push y, push colour (only the low byte is used)
-;             [bp+8] = x   [bp+6] = y   [bp+4] = colour
-; Outputs   : none
-; Registers : none changed (AX, BX, DX, ES, BP saved and restored)
-; Note      : "ret 6" removes the 3 parameter words from the stack.
-; --------------------------------------------------------------------------
+
 PutPixel:
         push bp
         mov  bp, sp
@@ -93,26 +61,7 @@ PutPixel:
         pop  bp
         ret  6
 
-; --------------------------------------------------------------------------
-; Procedure : FillRect
-; Purpose   : Fill a rectangle with one colour in the frame buffer.
-;             The rectangle is first CLIPPED to the screen (x and y may be
-;             negative or too big), then every row is filled with ONE
-;             REP STOSB instead of one PutPixel call per pixel. This is
-;             about 40 times faster, which the game needs: DrawMap draws
-;             the whole level with it in every frame.
-; Inputs    : push x, push y, push width, push height, push colour
-;             [bp+12] = x   [bp+10] = y   [bp+8] = width
-;             [bp+6]  = height            [bp+4]  = colour
-; Outputs   : none
-; Registers : none changed except the direction flag (CLD clears it).
-;             AX, BX, CX, DX, SI, DI, ES are saved and restored.
-; Logic     : BX = x, CX = width, DX = y, SI = height (after clipping)
-;             DI = offset of the first pixel = y*320 + x = y*256 + y*64 + x
-;             STOSB stores AL at [ES:DI] and adds 1 to DI (direction flag
-;             = 0); REP repeats it CX times, so one row is filled.
-; Note      : "ret 10" removes the 5 parameter words from the stack.
-; --------------------------------------------------------------------------
+
 FillRect:
         push bp
         mov  bp, sp
@@ -178,12 +127,18 @@ FillRect:
         mov  ax, [framebuffer_segment]  ; ES = segment of the frame buffer
         mov  es, ax
         mov  al, [bp+4]                 ; AL = colour
+        mov  ah, al                     ; AX = two pixels of the colour
         cld                             ; direction flag = 0: DI goes up
         mov  dx, cx                     ; DX = width (CX is used by REP)
 .row_loop:
         push di                         ; remember the start of this row
         mov  cx, dx                     ; CX = pixels in the row
-        rep  stosb                      ; fill the row
+        shr  cx, 1                      ; two pixels per store: width / 2
+        rep  stosw                      ; fill the row, 2 pixels at a time
+        test dx, 1
+        jz   .row_filled                ; even width: nothing left
+        stosb                           ; odd width: one pixel left
+.row_filled:
         pop  di
         add  di, SCREEN_WIDTH           ; next row: 320 bytes further
         dec  si
@@ -200,18 +155,7 @@ FillRect:
         pop  bp
         ret  10
 
-; --------------------------------------------------------------------------
-; Procedure : DrawTestScreen
-; Purpose   : Module 2 test screen: shows all 12 game colours as a grid of
-;             4 columns x 3 rows. Each tile is 80 wide and 64 high, so the
-;             grid fills 320 x 192 pixels (the bottom 8 rows stay black).
-;             Every FillRect call below pushes: x, y, width, height, colour.
-;             Numbers are loaded with "mov ax, value" and then "push ax",
-;             because the 8086 cannot push a number directly.
-; Inputs    : none (screen must already be in mode 13h)
-; Outputs   : none
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawTestScreen:
         push ax
 
@@ -362,5 +306,33 @@ DrawTestScreen:
         push ax
         call FillRect
 
+        pop  ax
+        ret
+
+
+SetGamePalette:
+        push ax
+        push bx
+        push cx
+        push dx
+        push es
+
+        push ds
+        pop  es                         ; ES:DX points into our data
+        mov  ax, 1012h
+        mov  bx, COLOUR_SKY             ; first colour register: 9
+        mov  cx, 1                      ; one colour
+        mov  dx, palette_sky
+        int  10h
+        mov  ax, 1012h
+        mov  bx, PALETTE_OWN_FIRST      ; first colour register: 32
+        mov  cx, PALETTE_OWN_COUNT      ; 10 colours
+        mov  dx, palette_own
+        int  10h
+
+        pop  es
+        pop  dx
+        pop  cx
+        pop  bx
         pop  ax
         ret

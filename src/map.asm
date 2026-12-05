@@ -1,72 +1,134 @@
-; ==========================================================================
-; FILE    : src/map.asm
-; OWNER   : Yahya Masood (Module 3)
-; PURPOSE : Level map procedures: DrawTile, DrawMap, GetTile, ResetMap.
-;           Map data (original_map, working_map) is in level_data.asm and
-;           the tile colours are in tile_data.asm.
-;           Parameters go on the stack (pushed left to right).
-;           Only basic 8086 instructions are used.
-; ==========================================================================
 
-; --------------------------------------------------------------------------
-; Procedure : DrawTile
-; Purpose   : Draw one 16 x 16 tile as a solid square. The colour comes from
-;             tile_colours, indexed by the tile code.
-; Inputs    : push x, push y, push tile_code (0 to 12)
-;             [bp+8] = x   [bp+6] = y   [bp+4] = tile code
-; Outputs   : none
-; Registers : none changed (AX, BX, CX, BP saved and restored)
-; Note      : "ret 6" removes the 3 parameter words from the stack.
-; --------------------------------------------------------------------------
 DrawTile:
+        push bp
+        mov  bp, sp
+        push ax
+
+        push word [bp+8]                ; DrawPicture parameter 1: x
+        push word [bp+6]                ; parameter 2: y
+        mov  ax, [bp+4]                 ; AL = tile code
+        mov  ah, al
+        mov  al, 0                      ; AX = code * 256
+        add  ax, tile_graphics
+        push ax                         ; parameter 3: picture of this tile
+        call DrawPicture
+
+        pop  ax
+        pop  bp
+        ret  6
+
+
+DrawPicture:
         push bp
         mov  bp, sp
         push ax
         push bx
         push cx
+        push dx
+        push si
+        push di
+        push es
 
-        mov  bx, [bp+4]                 ; BX = tile code
-        mov  cl, [tile_colours+bx]      ; CL = colour of this tile code
-        mov  ch, 0                      ; CX = colour
+        cld
+        mov  si, [bp+4]                 ; SI = the picture
 
-        mov  ax, [bp+8]                 ; FillRect parameter 1: x
-        push ax
-        mov  ax, [bp+6]                 ; FillRect parameter 2: y
-        push ax
-        mov  ax, TILE_SIZE              ; FillRect parameter 3: width = 16
-        push ax
-        push ax                         ; FillRect parameter 4: height = 16
-        push cx                         ; FillRect parameter 5: colour
-        call FillRect
+        mov  bx, [bp+8]                 ; BX = x
+        mov  dx, TILE_SIZE              ; DX = pixels per row to copy
+        cmp  bx, 0
+        jge  .right_check
+        mov  ax, bx
+        neg  ax                         ; AX = pixels cut off on the left
+        add  si, ax                     ; start inside the picture row
+        mov  dx, TILE_SIZE
+        sub  dx, ax                     ; fewer pixels to copy
+        mov  bx, 0                      ; draw from the left screen edge
+        jmp  .clip_done
+.right_check:
+        cmp  bx, SCREEN_WIDTH-TILE_SIZE
+        jle  .clip_done                 ; fully inside
+        mov  dx, SCREEN_WIDTH
+        sub  dx, bx                     ; only the pixels left of x = 320
+.clip_done:
+        cmp  dx, 0
+        jle  .done                      ; nothing of the tile is visible
 
+        mov  ax, [bp+6]                 ; AX = y
+        mov  di, ax
+        mov  cl, 6
+        shl  di, cl                     ; DI = y * 64
+        mov  ah, al
+        mov  al, 0                      ; AX = y * 256
+        add  di, ax
+        add  di, bx                     ; DI = y*320 + x
+        mov  ax, [framebuffer_segment]
+        mov  es, ax                     ; ES = frame buffer
+
+        mov  bx, SCREEN_WIDTH
+        sub  bx, dx                     ; BX = frame buffer bytes to skip
+        mov  ax, TILE_SIZE
+        sub  ax, dx                     ; AX = source bytes to skip
+        mov  cx, TILE_SIZE
+        push cx                         ; row counter on the stack
+.row:
+        mov  cx, dx
+        cmp  cx, TILE_SIZE
+        jne  .copy_bytes
+        mov  cx, TILE_SIZE/2            ; a whole row: 8 words (faster)
+        rep  movsw
+        jmp  .row_copied
+.copy_bytes:
+        rep  movsb                      ; a cut row (screen edge): bytes
+.row_copied:
+        add  si, ax                     ; next row of the picture
+        add  di, bx                     ; next row of the frame buffer
+        pop  cx
+        dec  cx
+        push cx                         ; (PUSH does not change the flags)
+        jnz  .row
+        pop  cx
+.done:
+        pop  es
+        pop  di
+        pop  si
+        pop  dx
         pop  cx
         pop  bx
         pop  ax
         pop  bp
         ret  6
 
-; --------------------------------------------------------------------------
-; Procedure : DrawMap
-; Purpose   : Draw the visible part of the working map for a camera position.
-;             First tile column = camera_x / 16 (shift right 4 times).
-;             The whole picture is moved left by camera_x mod 16 pixels
-;             (camera_x AND 15), so it scrolls one pixel at a time and not
-;             one tile at a time. That is why 20 columns plus one partial
-;             column are drawn (21). When camera_x mod 16 = 0, 20 are enough.
-;             The sky is drawn first with ONE FillRect and the sky tiles are
-;             skipped, so only the real tiles (ground, blocks, pipes ...) cost
-;             time. Without this the game ran far too slowly.
-; Inputs    : push camera_x (0 to 640)
-;             [bp+4] = camera_x
-; Outputs   : none
-; Registers : none changed (AX, BX, CX, DX, SI, DI, BP saved and restored)
-; Logic     : SI = address of the current tile in working_map
-;             BX = screen x of the current tile. It starts at
-;                  -(camera_x mod 16), so it can be negative. PutPixel
-;                  ignores the pixels that are off the screen.
-;             DX = screen y, CX = columns left, DI = rows left
-; Note      : "ret 2" removes the 1 parameter word from the stack.
-; --------------------------------------------------------------------------
+
+DrawDecorations:
+        push ax
+        push bx
+        push si
+
+        mov  si, decor_table
+.next:
+        mov  ax, [si]                   ; AX = sprite address, 0 = end
+        cmp  ax, 0
+        je   .done
+        mov  bx, [si+2]
+        sub  bx, [camera_x]             ; BX = screen x
+        cmp  bx, -TILE_SIZE
+        jle  .skip                      ; left of the screen
+        cmp  bx, SCREEN_WIDTH
+        jge  .skip                      ; right of the screen
+        push bx                         ; DrawPicture parameter 1: x
+        mov  bx, [si+4]
+        push bx                         ; parameter 2: y
+        push ax                         ; parameter 3: picture address
+        call DrawPicture
+.skip:
+        add  si, 6                      ; next entry (3 words)
+        jmp  .next
+.done:
+        pop  si
+        pop  bx
+        pop  ax
+        ret
+
+
 DrawMap:
         push bp
         mov  bp, sp
@@ -77,17 +139,19 @@ DrawMap:
         push si
         push di
 
-        mov  ax, 0                      ; fill the whole visible area with the
-        push ax                         ; sky colour first (one fast FillRect):
-        push ax                         ; x = 0, y = 0,
+        mov  ax, 0                      ; fill the visible area BELOW the HUD strip
+        push ax                         ; with the sky colour first (one fast
+        mov  ax, HUD_HEIGHT             ; FillRect): x = 0, y = 16 (the HUD
+        push ax                         ; strip keeps its picture, see DrawHud),
         mov  ax, SCREEN_WIDTH
         push ax                         ; width = 320,
-        mov  ax, VISIBLE_HEIGHT
-        push ax                         ; height = 192,
+        mov  ax, VISIBLE_HEIGHT-HUD_HEIGHT
+        push ax                         ; height = 176,
         mov  al, [tile_colours+TILE_SKY]
         mov  ah, 0
         push ax                         ; colour of the sky tile
         call FillRect                   ; so the sky tiles need no drawing
+        call DrawDecorations            ; clouds and bushes, behind the tiles
 
         mov  ax, [bp+4]                 ; AX = camera_x
         shr  ax, 1                      ; divide by 16 = shift right 4 times
@@ -138,18 +202,7 @@ DrawMap:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : GetTile
-; Purpose   : Convert a pixel position in the world to the tile code of the
-;             working map: column = px / 16, row = py / 16,
-;             tile = working_map[row*60 + column].
-;             A position outside the map gives TILE_SKY.
-; Inputs    : push px, push py   (world pixel position)
-;             [bp+6] = px   [bp+4] = py
-; Outputs   : AX = tile code (AH = 0)
-; Registers : only AX changed (BX, CX, BP saved and restored)
-; Note      : "ret 4" removes the 2 parameter words from the stack.
-; --------------------------------------------------------------------------
+
 GetTile:
         push bp
         mov  bp, sp
@@ -190,16 +243,7 @@ GetTile:
         pop  bp
         ret  4
 
-; --------------------------------------------------------------------------
-; Procedure : ResetMap
-; Purpose   : Copy original_map into working_map with one block move
-;             (REP MOVSB). Undoes every change made to the working map.
-; Inputs    : none. MOVSB copies from DS:SI to ES:DI, so ES is temporarily
-;             set equal to DS (the segment that holds both maps).
-; Outputs   : none (working_map equals original_map)
-; Registers : none changed except the direction flag (CLD clears it).
-;             CX, SI, DI and ES are saved and restored.
-; --------------------------------------------------------------------------
+
 ResetMap:
         push cx
         push si

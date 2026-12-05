@@ -1,33 +1,56 @@
-; ==========================================================================
-; FILE    : src/hud.asm
-; OWNER   : Sami Ahsan (Module 13)
-; PURPOSE : The HUD (PDF 5.14): the black strip at the top of the screen
-;           (map row 0, HUD_HEIGHT = 16 pixels). Two text lines of 8 pixels:
-;           yellow labels on top, white values below:
-;               SCORE   COINS  WORLD  TIME  LIVES  HEALTH
-;               000000  x07    1-1    300   x3     <3 <3
-;           Score, coins, lives and hp are changed by AddScore, AddCoin, the
-;           stomp code and the damage code; time_left by the clock (Module 8).
-;           The HUD only READS them. Positions are the HUD_ constants
-;           (const_game.asm), texts are in data_game.asm.
-; ==========================================================================
 
-; PUSH_WORD value : push a constant or a variable as one parameter word
-; (8086 cannot push a constant directly). AX is used as a helper.
 %macro PUSH_WORD 1
         mov  ax, %1
         push ax
 %endmacro
 
-; --------------------------------------------------------------------------
-; Procedure : DrawHud
-; Purpose   : Draw the HUD into the frame buffer. Call it every frame after
-;             the level and Mario are drawn and before CopyFrameToScreen.
-; Inputs    : none
-; Outputs   : the frame buffer
-; Registers : none changed (AX, DX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawHud:
+        push ax
+
+        cmp  byte [hud_dirty], 0
+        jne  .redraw
+        mov  ax, [score_lo]
+        cmp  ax, [hud_old_score_lo]
+        jne  .redraw
+        mov  ax, [score_hi]
+        cmp  ax, [hud_old_score_hi]
+        jne  .redraw
+        mov  ax, [time_left]
+        cmp  ax, [hud_old_time]
+        jne  .redraw
+        mov  al, [coins]
+        cmp  al, [hud_old_coins]
+        jne  .redraw
+        mov  al, [lives]
+        cmp  al, [hud_old_lives]
+        jne  .redraw
+        mov  al, [hp]
+        cmp  al, [hud_old_hp]
+        jne  .redraw
+        pop  ax
+        ret                             ; nothing changed: the strip is right
+
+.redraw:
+        mov  byte [hud_dirty], 0
+        mov  ax, [score_lo]             ; remember what is drawn now
+        mov  [hud_old_score_lo], ax
+        mov  ax, [score_hi]
+        mov  [hud_old_score_hi], ax
+        mov  ax, [time_left]
+        mov  [hud_old_time], ax
+        mov  al, [coins]
+        mov  [hud_old_coins], al
+        mov  al, [lives]
+        mov  [hud_old_lives], al
+        mov  al, [hp]
+        mov  [hud_old_hp], al
+        call RedrawHud
+        pop  ax
+        ret
+
+
+RedrawHud:
         push ax
         push dx
 
@@ -127,9 +150,7 @@ DrawHud:
         PUSH_WORD 2
         call DrawNumber
 
-        ; ---- HEALTH: two hearts (character 3 of the BIOS font) ----
-        ; The first heart is always filled. The second one is filled only
-        ; for Super Mario (hp = 2), otherwise it is drawn dark grey (empty).
+        
         PUSH_WORD HUD_HEALTH_X
         PUSH_WORD HUD_VALUE_Y
         PUSH_WORD COLOUR_LIGHT_RED

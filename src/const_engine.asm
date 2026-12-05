@@ -1,13 +1,11 @@
 
-; ==========================================================================
-; FILE    : src/const_engine.asm
-; OWNER   : Yahya Masood (Module 1)
-; PURPOSE : Named constants for screen, tiles, colours, keyboard and states.
-; ==========================================================================
 
 ; ---- BIOS / DOS service numbers ------------------------------------------
 BIOS_TEXT_MODE       equ 0003h
 BIOS_VGA_MODE        equ 0013h
+VISIBLE_WORDS        equ SCREEN_WIDTH/2*VISIBLE_HEIGHT ; words in 192 rows
+PALETTE_OWN_FIRST    equ 32               ; our own colours: 32 to 41
+PALETTE_OWN_COUNT    equ 10
 DOS_PRINT_STRING     equ 09h
 DOS_EXIT_FUNCTION    equ 4Ch
 
@@ -61,7 +59,11 @@ TILE_PIPE_BODY_L     equ 8
 TILE_PIPE_BODY_R     equ 9
 TILE_STAIR           equ 10
 TILE_COIN            equ 11
-TILE_FLAG            equ 12
+TILE_FLAG            equ 12               ; flag pole (a pole tile)
+TILE_FLAG_TOP        equ 13               ; top of the pole with the flag
+TILE_CASTLE_TOP      equ 14               ; castle, top row (not solid)
+TILE_CASTLE_WALL     equ 15               ; castle, wall
+TILE_CASTLE_DOOR     equ 16               ; castle, door
 
 ; ---- Keyboard scan codes -------------------------------------------------
 KEY_ESC              equ 01h

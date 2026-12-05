@@ -1,42 +1,4 @@
-; blocks.asm - owner: Yahya Masood - stub, filled in later
-; ==========================================================================
-; FILE    : src/blocks.asm
-; OWNER   : Yahya Masood (Module 12)
-; PURPOSE : Blocks, coins and power-ups (PDF Section 5.9, Module 12).
-;           - Mario's head hits a block from below (head_hit, head_hit_x and
-;             head_hit_y are reported by ResolveHeroY, Module 10):
-;               brick        Small Mario: nothing. Super Mario: the brick
-;                            breaks (tile becomes sky) and gives 50 points.
-;               "?" coin     becomes an empty block, +1 coin, 200 points and
-;                            a coin pops up above the block.
-;               "?" mushroom becomes an empty block and a mushroom appears
-;                            on top of it.
-;           - Coins in the map (TILE_COIN): Mario touches one, it disappears,
-;             +1 coin, 200 points. 100 coins = +1 life and coins start at 0.
-;           - Mushroom: walks right at SPEED_MUSHROOM, turns at walls, falls
-;             off ledges. Mario touches it: 1000 points, Small becomes Super.
-;           The mushrooms use the SAME 12 byte record layout as the enemies
-;           (ENEMY_TYPE, ENEMY_X ...), but live in their own table
-;           (mushroom_table, data_game.asm), so Module 11 is not touched and
-;           the enemy procedures (EnemyFalls, StepEnemy) can be reused.
-;           Per frame the game loop calls:
-;             HandleHeadHit, CollectCoins       after UpdateHero
-;             UpdateMushrooms                   after UpdateEnemies
-;             ResolveHeroMushrooms              after ResolveHeroEnemies
-;             UpdatePopCoin                     with the other timers
-;             DrawPopCoin, DrawMushrooms        when the frame is drawn
-;           Parameters go on the stack (pushed left to right).
-;           Only basic 8086 instructions are used.
-; ==========================================================================
 
-; --------------------------------------------------------------------------
-; Procedure : ResetBlockItems
-; Purpose   : Remove all mushrooms and the coin pop-up (new life, new game).
-;             The blocks themselves come back with ResetMap.
-; Inputs    : none
-; Outputs   : mushroom_table, coin_pop_timer
-; Registers : none changed (CX, SI saved and restored)
-; --------------------------------------------------------------------------
 ResetBlockItems:
         push cx
         push si
@@ -54,15 +16,7 @@ ResetBlockItems:
         pop  cx
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : AddCoin
-; Purpose   : One more coin (PDF 5.4). At COINS_FOR_LIFE (100) coins the
-;             counter goes back to 0 and Mario gets one extra life (never
-;             more than MAX_LIVES).
-; Inputs    : none
-; Outputs   : coins, lives
-; Registers : none changed (flags only)
-; --------------------------------------------------------------------------
+
 AddCoin:
         inc  byte [coins]
         cmp  byte [coins], COINS_FOR_LIFE
@@ -74,17 +28,7 @@ AddCoin:
 .done:
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : SpawnMushroom
-; Purpose   : Put a mushroom into the first free record of mushroom_table.
-;             It walks to the right. If the table is full, nothing happens.
-; Inputs    : push x, push y   (world pixels: left edge and TOP of the mushroom)
-;             [bp+6] = x   [bp+4] = y
-; Outputs   : mushroom_table
-; Registers : none changed (AX, CX, SI, BP saved and restored)
-; Note      : ENEMY_Y is 8.8, so the whole pixels go into the high byte.
-;             "ret 4" removes the 2 parameter words from the stack.
-; --------------------------------------------------------------------------
+
 SpawnMushroom:
         push bp
         mov  bp, sp
@@ -121,19 +65,7 @@ SpawnMushroom:
         pop  bp
         ret  4
 
-; --------------------------------------------------------------------------
-; Procedure : TryHitBlockAt
-; Purpose   : Mario's head hit a solid tile. Look at the tile in the column
-;             of the world x px and in the row of head_hit_y. If it is a
-;             brick or a "?" block, it reacts (see the top of this file).
-; Inputs    : push px
-;             [bp+4] = px
-; Outputs   : AX = 1 if the tile was a brick or "?" block, otherwise 0;
-;             working_map, score, coins, lives, mushroom_table, coin_pop_*
-; Registers : only AX changed (BX, CX, DX, BP saved and restored)
-; Logic     : CX = column, DX = row, BX = offset in working_map
-; Note      : "ret 2" removes the 1 parameter word from the stack.
-; --------------------------------------------------------------------------
+
 TryHitBlockAt:
         push bp
         mov  bp, sp
@@ -232,17 +164,7 @@ TryHitBlockAt:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : HandleHeadHit
-; Purpose   : Frame step after UpdateHero. If Mario's head hit a solid tile
-;             this frame (head_hit = 1), find the block he hit. His hitbox is
-;             12 wide and a tile is 16 wide, so the head can touch the tile
-;             beside the centre: try the centre first, then the left edge,
-;             then the right edge. Only one block reacts.
-; Inputs    : none (reads head_hit, head_hit_x, hero_box_left/right)
-; Outputs   : see TryHitBlockAt
-; Registers : none changed (AX saved and restored)
-; --------------------------------------------------------------------------
+
 HandleHeadHit:
         push ax
 
@@ -268,17 +190,7 @@ HandleHeadHit:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : CollectCoins
-; Purpose   : Take every coin tile (TILE_COIN) that touches Mario's hitbox:
-;             the tile becomes sky, +1 coin (AddCoin, 100 coins = 1-UP) and
-;             COIN_POINTS points. Every tile from the hitbox's first to last
-;             column and from its first to last row is looked at.
-; Inputs    : none (uses the hitbox variables, so call it after UpdateHero)
-; Outputs   : working_map, coins, lives, score
-; Registers : none changed (AX, BX, CX, DX, SI, DI saved and restored)
-; Logic     : DX = row, CX = last row, SI = column, DI = last column
-; --------------------------------------------------------------------------
+
 CollectCoins:
         push ax
         push bx
@@ -339,18 +251,7 @@ CollectCoins:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : UpdateOneMushroom
-; Purpose   : One frame of one mushroom: removed when it is more than 32
-;             pixels left of the screen or has fallen below the map;
-;             otherwise gravity (EnemyFalls) and, when it stands, one step
-;             forward (StepEnemy: turns round at walls, never at ledges).
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : the record
-; Registers : none changed (AX, BX, DX, BP saved and restored)
-; Note      : "ret 2" removes the 1 parameter word from the stack.
-; --------------------------------------------------------------------------
+
 UpdateOneMushroom:
         push bp
         mov  bp, sp
@@ -386,13 +287,7 @@ UpdateOneMushroom:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : UpdateMushrooms
-; Purpose   : Update every mushroom record (skipping empty slots).
-; Inputs    : none
-; Outputs   : mushroom_table
-; Registers : none changed (CX, SI saved and restored)
-; --------------------------------------------------------------------------
+
 UpdateMushrooms:
         push cx
         push si
@@ -413,18 +308,7 @@ UpdateMushrooms:
         pop  cx
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : CollectMushroom
-; Purpose   : Mario touches a mushroom: it disappears, +MUSHROOM_POINTS
-;             points. Small Mario becomes Super (form and hp change together).
-;             His FEET STAY WHERE THEY ARE, so his top moves up by 16 pixels
-;             (the opposite of HurtHero). Super Mario only gets the points.
-; Inputs    : push record address
-;             [bp+4] = record
-; Outputs   : record, score, form, hp, hero_y, hitbox variables
-; Registers : none changed (AX, BX, BP saved and restored)
-; Note      : "ret 2" removes the 1 parameter word from the stack.
-; --------------------------------------------------------------------------
+
 CollectMushroom:
         push bp
         mov  bp, sp
@@ -449,14 +333,7 @@ CollectMushroom:
         pop  bp
         ret  2
 
-; --------------------------------------------------------------------------
-; Procedure : ResolveHeroMushrooms
-; Purpose   : Test Mario's hitbox against every mushroom with RectOverlap
-;             and call CollectMushroom for each one he touches.
-; Inputs    : none
-; Outputs   : see CollectMushroom
-; Registers : none changed (AX, BX, CX, SI saved and restored)
-; --------------------------------------------------------------------------
+
 ResolveHeroMushrooms:
         push ax
         push bx
@@ -505,13 +382,7 @@ ResolveHeroMushrooms:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : UpdatePopCoin
-; Purpose   : Count the coin pop-up time down by one frame.
-; Inputs    : none
-; Outputs   : coin_pop_timer
-; Registers : none changed
-; --------------------------------------------------------------------------
+
 UpdatePopCoin:
         cmp  byte [coin_pop_timer], 0
         je   .done
@@ -519,14 +390,7 @@ UpdatePopCoin:
 .done:
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawPopCoin
-; Purpose   : Draw the coin that jumps out of a "?" block. It rises
-;             COIN_POP_RISE pixels per frame while coin_pop_timer counts down.
-; Inputs    : none
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BX saved and restored)
-; --------------------------------------------------------------------------
+
 DrawPopCoin:
         push ax
         push bx
@@ -555,13 +419,7 @@ DrawPopCoin:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawMushrooms
-; Purpose   : Draw every mushroom that is on the screen (WorldToScreenX).
-; Inputs    : none
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BX, CX, DX, SI saved and restored)
-; --------------------------------------------------------------------------
+
 DrawMushrooms:
         push ax
         push bx
@@ -601,19 +459,7 @@ DrawMushrooms:
         pop  ax
         ret
 
-; --------------------------------------------------------------------------
-; Procedure : DrawCoinTiles
-; Purpose   : Draw sprite_coin on every coin tile (TILE_COIN) of the working
-;             map that is on the screen. DrawMap paints a coin tile as sky
-;             only, so call this right after DrawMap. A taken coin is sky in
-;             the working map, so it disappears by itself.
-; Inputs    : none (reads camera_x and working_map)
-; Outputs   : the frame buffer
-; Registers : none changed (AX, BX, CX, DX, SI, DI saved and restored)
-; Logic     : CX = first visible column, SI = 0 to 20 (the 21 columns that
-;             can be seen), DI = map column, DX = map row (row 0 = HUD, so
-;             the rows start at 1)
-; --------------------------------------------------------------------------
+
 DrawCoinTiles:
         push ax
         push bx
